@@ -15,8 +15,16 @@ void update_sim_clk_count()   {         sim_clk_count++;  }
 void update_instr_count()     {         sim_instr_count++;}
 
 void check_ebreak(const commit_t *commit) {
-    if (commit->instr == inst_ebreak) { 
-        sim_exit("程序由于hit ebreak退出", 0);
+    if (commit->instr == inst_ebreak) {
+        /* AM halt(code) 是 mv a0, code; ebreak。成功标准是 a0==0，不能把任意 ebreak 当 PASS。 */
+        uint32_t a0 = (uint32_t)gpr(10);
+        if (a0 == 0) {
+            sim_exit("HIT GOOD TRAP", 0);
+        } else {
+            char buf[80];
+            snprintf(buf, sizeof(buf), "HIT BAD TRAP a0=%u", a0);
+            sim_exit(buf, 1);
+        }
     }
 }
 void get_commit_info(commit_t * commit){

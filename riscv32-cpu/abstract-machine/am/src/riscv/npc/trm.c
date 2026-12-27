@@ -1,6 +1,5 @@
 #include <am.h>
 #include <klib-macros.h>
-#include <stdio.h>
 extern char _heap_start;
 int main(const char *args);
 
@@ -19,13 +18,12 @@ void putch(char ch) {
 }
 
 void halt(int code) {
-  //break指令
+  /* 把退出码放进 a0 再 ebreak。仿真器用 a0==0 判 PASS，halt(1) 不能当成功。 */
   asm volatile(
       "mv a0, %0; ebreak"
-      :         
-      : "r" (code) 
+      :
+      : "r" (code)
   );
-  //should not reach here.
   while (1);
 }
 

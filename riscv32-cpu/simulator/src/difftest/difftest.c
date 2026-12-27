@@ -77,11 +77,28 @@ static void display_diff_error(CPU_state *ref, reg_t pc, reg_t next_pc, const ch
 }
 
 
+/* DUT 已接线、应对拍的 CSR。csr_pipe 未接入顶层，当前没有可对拍项。
+ * 接入后在此打开 mstatus/mtvec/mepc/mcause 等。 */
+static int csr_is_implemented(int id) {
+    switch (id) {
+        default:
+            (void)id;
+            return 0;
+    }
+}
+
 static void checkcsrs(CPU_state *ref, reg_t pc, reg_t next_pc) {
     for (int i = 0; i < NR_TARGET_CSR; i++) {
         int id = csr_map[i].id;
         const char *name = csr_map[i].name;
-        if( id == cycle || id== timer || instret) {
+        /* 必须写成 id==instret：旧代码 `|| instret` 恒真，会跳过全部 CSR 比较。 */
+        if (id == cycle || id == timer || id == instret) {
+            continue;
+        }
+        if (id == mcycle || id == minstret) {
+            continue;
+        }
+        if (!csr_is_implemented(id)) {
             continue;
         }
         if (ref->csr[id] != cpu.csr[id]) {
