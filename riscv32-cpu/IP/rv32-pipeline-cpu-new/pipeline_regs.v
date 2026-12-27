@@ -12,21 +12,25 @@ module if_id_reg(
     input wire        rst,
     input wire        stall,
     input wire        flush,
+    input wire        if_valid,
 
     input wire [31:0] if_pc,
     input wire [31:0] if_instr,
     input wire [31:0] if_pc_plus4,
 
+    output reg        id_valid,
     output reg [31:0] id_pc,
     output reg [31:0] id_instr,
     output reg [31:0] id_pc_plus4
 );
     always @(posedge clk) begin
         if (rst || flush) begin
+            id_valid    <= 1'b0;
             id_pc       <= 32'h80000000;
-            id_instr    <= 32'h00000013; // NOP
+            id_instr    <= 32'h00000013; // NOP bubble
             id_pc_plus4 <= 32'h80000004;
         end else if (!stall) begin
+            id_valid    <= if_valid;
             id_pc       <= if_pc;
             id_instr    <= if_instr;
             id_pc_plus4 <= if_pc_plus4;
@@ -40,6 +44,7 @@ module id_ex_reg(
     input wire        rst,
     input wire        flush,
 
+    input wire        id_valid,
     input wire [31:0] id_pc,
     input wire [31:0] id_instr,
     input wire [31:0] id_pc_plus4,
@@ -53,6 +58,7 @@ module id_ex_reg(
     input wire [31:0] id_rs1_data,
     input wire [31:0] id_rs2_data,
 
+    output reg        ex_valid,
     output reg [31:0] ex_pc,
     output reg [31:0] ex_instr,
     output reg [31:0] ex_pc_plus4,
@@ -68,6 +74,7 @@ module id_ex_reg(
 );
     always @(posedge clk) begin
         if (rst || flush) begin
+            ex_valid    <= 1'b0;
             ex_pc       <= 32'h80000000;
             ex_instr    <= 32'h00000013;
             ex_pc_plus4 <= 32'h80000004;
@@ -81,6 +88,7 @@ module id_ex_reg(
             ex_rs1_data <= 32'd0;
             ex_rs2_data <= 32'd0;
         end else begin
+            ex_valid    <= id_valid;
             ex_pc       <= id_pc;
             ex_instr    <= id_instr;
             ex_pc_plus4 <= id_pc_plus4;
@@ -102,6 +110,7 @@ module ex_mem_reg(
     input wire        clk,
     input wire        rst,
 
+    input wire        ex_valid,
     input wire [31:0] ex_pc,
     input wire [31:0] ex_instr,
     input wire [31:0] ex_pc_plus4,
@@ -112,6 +121,7 @@ module ex_mem_reg(
     input wire [31:0] ex_rs2_data,     // Store 数据（已转发）
     input wire [31:0] ex_next_pc,
 
+    output reg        mem_valid,
     output reg [31:0] mem_pc,
     output reg [31:0] mem_instr,
     output reg [31:0] mem_pc_plus4,
@@ -124,6 +134,7 @@ module ex_mem_reg(
 );
     always @(posedge clk) begin
         if (rst) begin
+            mem_valid      <= 1'b0;
             mem_pc         <= 32'h80000000;
             mem_instr      <= 32'h00000013;
             mem_pc_plus4   <= 32'h80000004;
@@ -134,6 +145,7 @@ module ex_mem_reg(
             mem_rs2_data   <= 32'd0;
             mem_next_pc    <= 32'h80000004;
         end else begin
+            mem_valid      <= ex_valid;
             mem_pc         <= ex_pc;
             mem_instr      <= ex_instr;
             mem_pc_plus4   <= ex_pc_plus4;
@@ -152,6 +164,7 @@ module mem_wb_reg(
     input wire        clk,
     input wire        rst,
 
+    input wire        mem_valid,
     input wire [31:0] mem_pc,
     input wire [31:0] mem_instr,
     input wire [31:0] mem_pc_plus4,
@@ -161,6 +174,7 @@ module mem_wb_reg(
     input wire [31:0] mem_mem_data,
     input wire [31:0] mem_next_pc,
 
+    output reg        wb_valid,
     output reg [31:0] wb_pc,
     output reg [31:0] wb_instr,
     output reg [31:0] wb_pc_plus4,
@@ -172,6 +186,7 @@ module mem_wb_reg(
 );
     always @(posedge clk) begin
         if (rst) begin
+            wb_valid      <= 1'b0;
             wb_pc         <= 32'h80000000;
             wb_instr      <= 32'h00000013;
             wb_pc_plus4   <= 32'h80000004;
@@ -181,6 +196,7 @@ module mem_wb_reg(
             wb_mem_data   <= 32'd0;
             wb_next_pc    <= 32'h80000004;
         end else begin
+            wb_valid      <= mem_valid;
             wb_pc         <= mem_pc;
             wb_instr      <= mem_instr;
             wb_pc_plus4   <= mem_pc_plus4;

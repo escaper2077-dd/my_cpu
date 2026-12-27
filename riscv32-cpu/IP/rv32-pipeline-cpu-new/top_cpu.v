@@ -37,6 +37,7 @@ module top_cpu(
     wire [31:0] if_pc, if_instr, if_pc_plus4;
 
     // ==================== IF/ID 寄存器输出 ====================
+    wire        id_valid;
     wire [31:0] id_pc, id_instr, id_pc_plus4;
 
     // ==================== ID 阶段信号 ====================
@@ -48,6 +49,7 @@ module top_cpu(
     wire [31:0] id_rs1_data, id_rs2_data;
 
     // ==================== ID/EX 寄存器输出 ====================
+    wire        ex_valid;
     wire [31:0] ex_pc, ex_instr, ex_pc_plus4;
     wire [6:0]  ex_opcode;
     wire [4:0]  ex_rd, ex_rs1, ex_rs2;
@@ -64,6 +66,7 @@ module top_cpu(
     wire [31:0] ex_rs2_fwd;
 
     // ==================== EX/MEM 寄存器输出 ====================
+    wire        mem_valid;
     wire [31:0] mem_pc, mem_instr, mem_pc_plus4;
     wire [6:0]  mem_opcode;
     wire [4:0]  mem_rd;
@@ -78,6 +81,7 @@ module top_cpu(
     wire [31:0] mem_wr_data;   // MEM 阶段的写回数据（用于转发）
 
     // ==================== MEM/WB 寄存器输出 ====================
+    wire        wb_valid;
     wire [31:0] wb_pc, wb_instr, wb_pc_plus4;
     wire [6:0]  wb_opcode;
     wire [4:0]  wb_rd;
@@ -112,9 +116,11 @@ module top_cpu(
         .rst        (rst),
         .stall      (stall_id),
         .flush      (flush_if_id),
+        .if_valid   (1'b1),
         .if_pc      (if_pc),
         .if_instr   (if_instr),
         .if_pc_plus4(if_pc_plus4),
+        .id_valid   (id_valid),
         .id_pc      (id_pc),
         .id_instr   (id_instr),
         .id_pc_plus4(id_pc_plus4)
@@ -148,6 +154,7 @@ module top_cpu(
         .clk         (clk),
         .rst         (rst),
         .flush       (flush_id_ex),
+        .id_valid    (id_valid),
         .id_pc       (id_pc),
         .id_instr    (id_instr),
         .id_pc_plus4 (id_pc_plus4),
@@ -160,6 +167,7 @@ module top_cpu(
         .id_imm      (id_imm),
         .id_rs1_data (id_rs1_data),
         .id_rs2_data (id_rs2_data),
+        .ex_valid    (ex_valid),
         .ex_pc       (ex_pc),
         .ex_instr    (ex_instr),
         .ex_pc_plus4 (ex_pc_plus4),
@@ -215,6 +223,7 @@ module top_cpu(
     ex_mem_reg u_ex_mem(
         .clk           (clk),
         .rst           (rst),
+        .ex_valid      (ex_valid),
         .ex_pc         (ex_pc),
         .ex_instr      (ex_instr),
         .ex_pc_plus4   (ex_pc_plus4),
@@ -224,6 +233,7 @@ module top_cpu(
         .ex_alu_result (ex_alu_result),
         .ex_rs2_data   (ex_rs2_fwd),
         .ex_next_pc    (ex_branch_taken ? ex_pc_target : ex_pc_plus4),
+        .mem_valid     (mem_valid),
         .mem_pc        (mem_pc),
         .mem_instr     (mem_instr),
         .mem_pc_plus4  (mem_pc_plus4),
@@ -266,6 +276,7 @@ module top_cpu(
     mem_wb_reg u_mem_wb(
         .clk           (clk),
         .rst           (rst),
+        .mem_valid     (mem_valid),
         .mem_pc        (mem_pc),
         .mem_instr     (mem_instr),
         .mem_pc_plus4  (mem_pc_plus4),
@@ -274,6 +285,7 @@ module top_cpu(
         .mem_alu_result(mem_alu_result),
         .mem_mem_data  (mem_mem_data),
         .mem_next_pc   (mem_next_pc),
+        .wb_valid      (wb_valid),
         .wb_pc         (wb_pc),
         .wb_instr      (wb_instr),
         .wb_pc_plus4   (wb_pc_plus4),
@@ -332,7 +344,8 @@ module top_cpu(
     // ==================================================================
     //                      性能计数器
     // ==================================================================
-    wire wb_valid = (wb_instr != 32'h00000013) || (wb_pc != 32'h80000000);
+    // wb_valid 来自 MEM/WB 的逐级 valid：复位/冲刷/load-use 插入的气泡不提交。
+    // 不再用 NOP 编码或复位 PC 做启发式，真实 addi x0,x0,0 也会提交。
 
     always @(posedge clk) begin
         if (rst) begin

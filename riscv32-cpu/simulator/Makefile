@@ -44,8 +44,9 @@ INC_PATH = $(INC_DIR) $(INC_DIR)/utils $(INC_DIR)/riscv $(INC_DIR)/difftest $(IN
 INCFLAGS := $(addprefix -I, $(INC_PATH))
 
 
-LDFLAGS += -lreadline -lhistory -ldl -pie $(shell llvm-config --libs)
+LDFLAGS += -lreadline -lhistory -ldl -pie $(shell llvm-config --ldflags --libs)
 CXXFLAGS += $(INCFLAGS) -DTOP_NAME=npc -fpermissive
+CXXFLAGS += $(filter -I% -D% -std=%, $(shell llvm-config --cxxflags))
 
 ALL_V = $(shell find $(abspath $(CPU_DIR)) -name "*.v" -o -name "*.sv")
 VSRCS = $(filter-out $(TOP_V), $(ALL_V))
@@ -94,13 +95,18 @@ test: $(BIN)
 	@$(BIN) $(ARGS) $(TEST_HOME)/cpu-tests/build/$(T)-riscv32-npc.bin
 
 # 全量 softtest: make softtest
+# 成功标准：进程退出码 0 且输出 HIT GOOD TRAP（a0==0）。
+# halt(1) 的 ebreak 会打印 HIT BAD TRAP 并以非 0 退出，必须记 FAIL。
 softtest: $(BIN)
 	@echo "$(CYAN)🧪 Running ALL cpu-tests on [$(CPU)]...$(RESET)"
 	@pass=0; fail=0; total=0; \
 	for bin in $(TEST_HOME)/cpu-tests/build/*-riscv32-npc.bin; do \
+		[ -f "$$bin" ] || { echo "$(YELLOW)[FAIL]$(RESET) 找不到 cpu-tests 镜像，请先编译 software-test/cpu-tests"; exit 1; }; \
 		name=$$(basename "$$bin" -riscv32-npc.bin); \
 		total=$$((total+1)); \
-		if $(abspath $(BIN)) $(ARGS) "$$bin" 2>&1 | grep -q "hit ebreak"; then \
+		out=$$($(abspath $(BIN)) $(ARGS) "$$bin" 2>&1); \
+		ec=$$?; \
+		if [ $$ec -eq 0 ] && echo "$$out" | grep -q "HIT GOOD TRAP"; then \
 			printf "  $(GREEN)[PASS]$(RESET) %s\n" "$$name"; \
 			pass=$$((pass+1)); \
 		else \
@@ -109,7 +115,8 @@ softtest: $(BIN)
 		fi; \
 	done; \
 	echo ""; \
-	echo "$(BLUE)===== Results: $$pass/$$total passed, $$fail failed =====$(RESET)"
+	echo "$(BLUE)===== Results: $$pass/$$total passed, $$fail failed =====$(RESET)"; \
+	if [ $$fail -ne 0 ]; then exit 1; fi
 
 # AM 测试: make amtest  (需要先 cd cpu-tests && make ARCH=riscv32-npc 编译)
 amtest: $(BIN)
